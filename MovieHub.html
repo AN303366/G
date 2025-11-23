@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MovieHub - 精选电影推荐</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --primary: #e50914; /* 电影平台经典红色主色调 */
+            --dark-bg: #141414;
+            --card-bg: #1e1e1e;
+            --text-primary: #ffffff;
+            --text-secondary: #b3b3b3;
+            --border: #333333;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Arial', sans-serif; 
+            max-width: 1200px; 
+            margin: 0 auto; 
+            padding: 20px; 
+            background-color: var(--dark-bg);
+            color: var(--text-primary);
+        }
+        header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 30px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--border);
+        }
+        .logo {
+            color: var(--primary);
+            font-size: 28px;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+        .tagline {
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+        .loading {
+            text-align: center;
+            padding: 80px 20px;
+            color: var(--text-secondary);
+            font-size: 18px;
+        }
+        .error {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--primary);
+            font-size: 16px;
+            background-color: rgba(229, 9, 20, 0.1);
+            border-radius: 8px;
+            margin: 20px 0;
+            display: none;
+        }
+        .movies-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 25px;
+            margin-top: 20px;
+        }
+        .movie-card {
+            background-color: var(--card-bg);
+            border-radius: 8px;
+            overflow: hidden;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            cursor: pointer;
+            border: 1px solid var(--border);
+        }
+        .movie-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+        }
+        .movie-poster {
+            width: 100%;
+            height: 300px;
+            object-fit: cover;
+            border-bottom: 1px solid var(--border);
+        }
+        .movie-info {
+            padding: 15px;
+        }
+        .movie-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .movie-meta {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+        }
+        .movie-genres {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .genre-tag {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: var(--text-secondary);
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+        }
+        .rating {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            color: #ffd700; /* 金色评分 */
+            font-size: 14px;
+            margin-top: 10px;
+        }
+        @media (max-width: 768px) {
+            .movies-grid {
+                grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+                gap: 15px;
+            }
+            .movie-poster {
+                height: 225px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo">MOVIEHUB</div>
+        <div class="tagline">发现全球优质电影，记录你的观影时光</div>
+    </header>
+
+    <div id="loading" class="loading">
+        <span>加载电影数据中...</span>
+    </div>
+    <div id="error" class="error"></div>
+    <div id="movies-container" class="movies-grid"></div>
+
+    <script>
+        // 替换为你的Supabase项目信息（从Supabase控制台获取）
+        const SUPABASE_URL = "https://你的项目ID.supabase.co";
+        const SUPABASE_ANON_KEY = "你的anon公钥";
+
+        // 初始化Supabase客户端
+        const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        // 加载电影数据（Supabase表名需为 movies，字段对应如下）
+        async function fetchMovies() {
+            try {
+                const { data, error } = await supabase
+                    .from('movies') // 对应Supabase中的 movies 表
+                    .select('*')
+                    .order('release_date', { ascending: false }); // 按上映日期倒序
+
+                if (error) throw error;
+                renderMovies(data);
+            } catch (err) {
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('error').textContent = `加载失败：${err.message}`;
+                document.getElementById('error').style.display = 'block';
+            }
+        }
+
+        // 渲染电影列表
+        function renderMovies(movies) {
+            const container = document.getElementById('movies-container');
+            document.getElementById('loading').style.display = 'none';
+
+            if (movies.length === 0) {
+                container.innerHTML = `
+                    <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-secondary);">
+                        暂无电影数据，快去添加优质影片吧～
+                    </div>
+                `;
+                return;
+            }
+
+            movies.forEach(movie => {
+                const movieCard = document.createElement('div');
+                movieCard.className = 'movie-card';
+                movieCard.innerHTML = `
+                    <img src="${movie.poster || 'https://via.placeholder.com/200x300?text=No+Poster'}" 
+                         alt="${movie.title}" class="movie-poster">
+                    <div class="movie-info">
+                        <h3 class="movie-title">${movie.title}</h3>
+                        <div class="movie-meta">
+                            导演：${movie.director || '未知'} · ${movie.release_date ? new Date(movie.release_date).getFullYear() : '未知年份'}
+                        </div>
+                        <div class="movie-genres">
+                            ${movie.genre?.map(g => `<span class="genre-tag">${g}</span>`).join('') || '<span class="genre-tag">未分类</span>'}
+                        </div>
+                        <div class="rating">
+                            <span>★</span>
+                            <span>${movie.rating || '暂无评分'}</span>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(movieCard);
+            });
+        }
+
+        // 页面加载时执行
+        window.onload = fetchMovies;
+    </script>
+</body>
+</html>
